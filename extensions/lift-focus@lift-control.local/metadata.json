@@ -1,0 +1,7 @@
+{
+  "uuid": "lift-focus@lift-control.local",
+  "name": "Lift Control application profiles",
+  "description": "Shares only the focused application desktop ID with Lift Control over the local session bus.",
+  "shell-version": ["46"],
+  "version": 1
+}

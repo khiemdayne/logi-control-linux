@@ -1,0 +1,3 @@
+# Virtual input is needed for custom Lift actions on Wayland and X11.
+# Grant access to the active local session, rather than world-write access.
+ACTION!="remove", SUBSYSTEM=="misc", KERNEL=="uinput", TAG+="uaccess"

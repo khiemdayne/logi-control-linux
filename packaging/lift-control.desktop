@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Lift Control
+Comment=Configure Logitech Lift on Ubuntu
+Exec=lift-control
+Icon=input-mouse
+Categories=Settings;HardwareSettings;
+Terminal=false

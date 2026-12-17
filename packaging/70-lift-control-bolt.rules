@@ -1,0 +1,4 @@
+# Logitech receiver 046d:c548 observed on the development machine.
+# Grant access only to the active local session; do not use MODE=0666.
+# This does not grant Bluetooth device access.
+ACTION!="remove", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c548", TAG+="uaccess"

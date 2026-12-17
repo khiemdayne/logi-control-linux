@@ -1,0 +1,3 @@
+# Logitech Lift Bluetooth HID 046d:b031.
+# Match only this Bluetooth model; grant access to the active local session.
+ACTION!="remove", SUBSYSTEM=="hidraw", KERNELS=="0005:046D:B031.*", TAG+="uaccess"
