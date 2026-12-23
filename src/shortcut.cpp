@@ -11,7 +11,7 @@ static QMap<int,int> table(){
     for(int i=0;i<10;++i)t.insert(Qt::Key_0+i,digits[i]);
     const QVector<int> function{KEY_F1,KEY_F2,KEY_F3,KEY_F4,KEY_F5,KEY_F6,KEY_F7,KEY_F8,KEY_F9,KEY_F10,KEY_F11,KEY_F12};
     for(int i=0;i<12;++i)t.insert(Qt::Key_F1+i,function[i]);
-    for(const auto &pair:QVector<QPair<int,int>>{{Qt::Key_Left,KEY_LEFT},{Qt::Key_Right,KEY_RIGHT},{Qt::Key_Up,KEY_UP},{Qt::Key_Down,KEY_DOWN},{Qt::Key_Home,KEY_HOME},{Qt::Key_End,KEY_END},{Qt::Key_PageUp,KEY_PAGEUP},{Qt::Key_PageDown,KEY_PAGEDOWN},{Qt::Key_Insert,KEY_INSERT},{Qt::Key_Delete,KEY_DELETE},{Qt::Key_Backspace,KEY_BACKSPACE},{Qt::Key_Tab,KEY_TAB},{Qt::Key_Space,KEY_SPACE},{Qt::Key_Return,KEY_ENTER},{Qt::Key_Enter,KEY_ENTER},{Qt::Key_Escape,KEY_ESC}})t.insert(pair.first,pair.second);
+    for(const auto &pair:QVector<QPair<int,int>>{{Qt::Key_Print,KEY_SYSRQ},{Qt::Key_Left,KEY_LEFT},{Qt::Key_Right,KEY_RIGHT},{Qt::Key_Up,KEY_UP},{Qt::Key_Down,KEY_DOWN},{Qt::Key_Home,KEY_HOME},{Qt::Key_End,KEY_END},{Qt::Key_PageUp,KEY_PAGEUP},{Qt::Key_PageDown,KEY_PAGEDOWN},{Qt::Key_Insert,KEY_INSERT},{Qt::Key_Delete,KEY_DELETE},{Qt::Key_Backspace,KEY_BACKSPACE},{Qt::Key_Tab,KEY_TAB},{Qt::Key_Space,KEY_SPACE},{Qt::Key_Return,KEY_ENTER},{Qt::Key_Enter,KEY_ENTER},{Qt::Key_Escape,KEY_ESC}})t.insert(pair.first,pair.second);
     return t;
 }
 bool isModifier(int key){return key==KEY_LEFTCTRL || key==KEY_LEFTALT || key==KEY_LEFTSHIFT || key==KEY_LEFTMETA;}

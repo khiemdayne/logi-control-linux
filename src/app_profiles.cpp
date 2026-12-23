@@ -7,9 +7,9 @@
 #include <QSaveFile>
 #include <QJsonDocument>
 bool AppProfiles::validId(const QString &id){return id.size()<=200 && QRegularExpression("\\A[A-Za-z0-9_@+.-]+\\.desktop\\z").match(id).hasMatch();}
-QString AppProfiles::defaultPath(){return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)+"/app-profiles.json";}
+QString AppProfiles::defaultPath(const QString &model){return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)+(model=="mx-master-4"?"/mx-master-4-app-profiles.json":"/app-profiles.json");}
 Profile AppProfiles::resolve(const QString &appId,const Profile &fallback)const{
-    auto result=profiles.value(appId,fallback);result.dpi=fallback.dpi;return result;
+    auto result=profiles.value(appId,fallback);if(result.model!=fallback.model)result=fallback;result.dpi=fallback.dpi;return result;
 }
 bool AppProfiles::save(const QString &path,QString &error)const{
     if(profiles.size()>100){error="Tối đa 100 profile ứng dụng";return false;}

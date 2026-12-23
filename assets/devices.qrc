@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/devices">
+    <file alias="mx-master-4.png">mx-master-4-cutout.png</file>
+    <file alias="lift.png">lift-cutout.png</file>
+  </qresource>
+</RCC>

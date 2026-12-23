@@ -28,6 +28,9 @@ struct Device {
     int controlsFeature=0;
     QVector<Control> controls;
     bool isLift() const;
+    bool isMxMaster4() const;
+    bool isSupported() const;
+    QString model() const;
 };
 struct ProbeResult { QVector<Device> devices; QStringList diagnostics; bool accessDenied=false, busy=false; };
 QByteArray makeReport(quint8 slot, quint8 feature, quint8 function, const QByteArray &parameters, quint8 softwareId);
@@ -40,10 +43,11 @@ int writeDpi(const Exchange &exchange, quint8 slot, int value, const QString &ex
 struct ApplyResult { bool success = false; int dpi = -1; QString error; };
 ApplyResult applyDpi(const Device &device, int value);
 struct SessionResult { qint64 activeMs=0; QString error; bool reconnectable=false, wasActive=false, restoreComplete=true; Device device; };
-SessionResult runButtons(const Device &device, const Profile &profile, const std::atomic_bool &stop, const std::function<void()> &ready, const std::function<void(const QString &)> &diagnostic = {}, bool includeNative=false);
+SessionResult runButtons(const Device &device, const Profile &profile, const std::atomic_bool &stop, const std::function<void()> &ready, const std::function<void(const QString &)> &diagnostic = {}, bool includeNative=false,const std::function<void()> &ringRequest={},const std::function<QVector<QVector<int>>()> &pendingActions={});
 bool checkButtonSession(const Exchange &exchange,int slot,int feature,const QMap<int,QVector<int>> &mapping,int rawButton,const std::atomic_bool &stop);
 void setDiverted(const Exchange &exchange, int slot, int feature, int cid, bool enabled, bool rawXY=false);
 QJsonObject verifyDevice(const Device &device);
 QJsonObject verifyControlProtocol(const Exchange &exchange,int slot,int feature,int cid);
+QString controlName(int cid);
 ProbeResult probe();
 }

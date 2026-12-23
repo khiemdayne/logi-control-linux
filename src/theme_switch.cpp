@@ -16,9 +16,9 @@ void ThemeSwitch::paintEvent(QPaintEvent *){
     QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
     const bool dark=isChecked();const QRectF track(1,1,width()-2,height()-2);const qreal half=(width()-8)/2.0;
     p.setPen(QPen(dark?QColor("#414b5e"):QColor("#d7e0e8"),1));p.setBrush(dark?QColor("#222936"):QColor("#e8eef2"));p.drawRoundedRect(track,21,21);
-    p.setBrush(dark?QColor("#3e542e"):QColor("#ffffff"));p.setPen(Qt::NoPen);p.drawRoundedRect(QRectF(4+half*position,4,half,36),18,18);
+    p.setBrush(dark?QColor("#473b65"):QColor("#ffffff"));p.setPen(Qt::NoPen);p.drawRoundedRect(QRectF(4+half*position,4,half,36),18,18);
     for(int i=0;i<2;++i){
-        const bool active=i==(dark?1:0);const auto color=active?(dark?QColor("#d7f5b7"):QColor("#256b35")):(dark?QColor("#a0adbf"):QColor("#617185"));
+        const bool active=i==(dark?1:0);const auto color=active?(dark?QColor("#e7dfff"):QColor("#6552cc")):(dark?QColor("#a0adbf"):QColor("#617185"));
         const qreal left=4+i*half;const QPointF center(left+22,22);p.setPen(QPen(color,1.6));p.setBrush(Qt::NoBrush);
         if(i==0){p.drawEllipse(center,4.3,4.3);for(int ray=0;ray<8;++ray){const qreal angle=ray*M_PI/4;p.drawLine(center+QPointF(qCos(angle)*7,qSin(angle)*7),center+QPointF(qCos(angle)*9,qSin(angle)*9));}}
         else {QPainterPath outer,cut;outer.addEllipse(QRectF(center.x()-8,center.y()-8,16,16));cut.addEllipse(QRectF(center.x()-2,center.y()-11,16,16));p.setPen(Qt::NoPen);p.setBrush(color);p.drawPath(outer.subtracted(cut));}

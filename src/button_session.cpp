@@ -22,11 +22,12 @@ bool ButtonSession::usesService()const{
 }
 void ButtonSession::runRemote(){
     QString error;
-    if(!Background::ensureRunning(error)){emit ended(false);emit result(error);return;}
+    if(!attachOnly && !Background::ensureRunning(error)){emit ended(false);emit result(error);return;}
     auto state=Background::request(attachOnly?QJsonObject{{"command","status"}}:QJsonObject{{"command","start"},{"device",Background::deviceJson(device)},{"profile",profile.toJson()},{"automatic",routeNative}});
-    bool announced=false;int previousRecovery=0;
+    bool announced=false;int previousRecovery=0;QString lastRingError;
     while(!detached){
         if(!state["ok"].toBool()){emit ended(false);emit result("Dịch vụ nền: "+state["error"].toString());return;}
+        const auto ringError=state["ringError"].toString();if(ringError!=lastRingError){lastRingError=ringError;if(!ringError.isEmpty())emit ringProblem(ringError);}
         if(stopping){
             state=Background::request({{"command","stop"}});
             while(state["ok"].toBool() && state["running"].toBool()){msleep(100);state=Background::request({{"command","status"}});}
@@ -39,21 +40,24 @@ void ButtonSession::runRemote(){
         if(!detached)state=Background::request({{"command","status"}});
     }
 }
+bool ButtonSession::queuePulse(const QVector<int> &keys){return !stopping && isRunning() && pulses.enqueue(keys);}
 void ButtonSession::run(){
     if(usesService()){runRemote();return;}
     Recovery::Hooks hooks;
     hooks.run=[this](const Hidpp::Device &d){
+        pulses.end();
         std::function<void(const QString &)> observer;
         if(diagnosticMode)observer=[this](const QString &event){emit diagnosticEvent(event);};
         sessionLog("Starting button session");
-        const auto result=Hidpp::runButtons(d,profile,stopping,[this,d]{emit connected(d.name,d.batteryPercent,d.dpi);emit ready();},observer,routeNative);
+        const auto result=Hidpp::runButtons(d,profile,stopping,[this,d]{if(!stopping)pulses.begin();emit connected(d.name,d.batteryPercent,d.dpi);emit ready();},observer,routeNative,[this]{emit ringRequested();},[this]{return pulses.take();});
+        pulses.end();
         sessionLog(QString("Session ended activeMs=%1 reconnectable=%2 restored=%3 error=%4").arg(result.activeMs).arg(result.reconnectable).arg(result.restoreComplete).arg(result.error));
         return result;
     };
     if(diagnosticMode){
         const auto result=hooks.run(device);
-        emit this->result(result.error.isEmpty()?"Đã dừng kiểm tra và khôi phục nút.":"Kiểm tra đã dừng: "+result.error);
-        emit ended(result.error.isEmpty());return;
+        emit ended(result.error.isEmpty());
+        emit this->result(result.error.isEmpty()?"Đã dừng kiểm tra và khôi phục nút.":"Kiểm tra đã dừng: "+result.error);return;
     }
     hooks.probe=[]{const auto probe=Hidpp::probe();sessionLog(QString("Recovery probe devices=%1 denied=%2 busy=%3 diagnostics=%4").arg(probe.devices.size()).arg(probe.accessDenied).arg(probe.busy).arg(probe.diagnostics.join("; ")));return probe;};
     hooks.applyDpi=Hidpp::applyDpi;

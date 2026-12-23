@@ -1,6 +1,90 @@
-# Lift Control
+# Logi Control Linux
 
-Ứng dụng desktop C++/Qt cho Logitech Lift trên Ubuntu 24.04. Dự án độc lập, không thuộc Logitech.
+Ứng dụng desktop C++/Qt cho Logitech Lift và MX Master 4 trên Ubuntu 24.04. Dự án độc lập, không thuộc Logitech.
+
+## Bản 0.18 — Actions Ring trên Ubuntu
+
+Đây là menu tròn thao tác nhanh gợi theo [Actions Ring của Logitech](https://support.logi.com/hc/en-ca/articles/28321445268247-Getting-Started-MX-Master-4).
+
+1. Nếu đang chạy bản cũ, **Dừng gán nút**, đóng rồi mở giao diện bản 0.18.
+2. Chọn MX Master 4, bấm nhãn Haptic trên ảnh, chọn **Actions Ring**.
+3. Đặt hành động cho 8 ô, rồi **Lưu và áp dụng**.
+4. Nhấn rồi nhả Haptic để mở menu; bấm biểu tượng để chạy. Bấm ×, Esc hoặc nhấn Haptic lần nữa để hủy. Menu tự đóng sau 20 giây nếu không chọn. Bàn phím 1–8 cũng chọn được ô khi menu có focus.
+
+Mặc định: Tệp tin, Tổng quan, Hiện màn hình nền, Sao chép, Dán, Chụp màn hình, Phát/tạm dừng và Hoàn tác. Có thể chọn Làm lại, Không làm gì hoặc phím tắt riêng. Tệp tin mở thư mục người dùng qua `xdg-open`; các thao tác khác phát phím qua uinput của phiên gán nút. Phím tắt GNOME tùy chỉnh trên máy có thể thay đổi hiệu lực các hành động mặc định.
+
+**Xem thử Actions Ring** trong trình chỉnh Haptic chỉ hiện menu, không phát hành động. Chế độ thực chạy trong tiến trình riêng do dịch vụ mở, nên vẫn dùng được khi đóng giao diện chính. Dừng/đổi profile sẽ hủy menu đang mở và các lựa chọn cũ không được phép phát hành động. Haptic không thể đồng thời làm nút giữ gesture và mở Ring.
+
+Giới hạn bản đầu: nhấn/nhả rồi bấm biểu tượng, chưa có giữ/di chuyển/nhả để chọn, vòng menu lồng nhau, macro hay rung phản hồi khi rê ô. X11 đặt menu gần con trỏ nếu màn hình đủ chỗ. Wayland do compositor quyết định vị trí cửa sổ, nên không bảo đảm ngay dưới con trỏ; xem [giới hạn cửa sổ Qt/Wayland](https://doc.qt.io/qt-6/application-windows.html). Lỗi mở menu được báo riêng, không giả định các phím tắt khác đã dừng.
+
+Cấu hình mới JSON version 6, vẫn đọc Lift/MX version 1–5. Khi tính năng mới cần dịch vụ API 3, app tự cập nhật dịch vụ cũ đang rảnh; nếu phiên cũ còn chạy thì yêu cầu Dừng trước. Không tự bật Ring lên cấu hình Haptic đang dùng.
+
+Có thể xem menu không phát phím bằng:
+
+```bash
+./build/lift-control --actions-ring --preview
+```
+
+## Bản 0.17.2 — ảnh MX Master 4
+
+MX Master 4 dùng ảnh sản phẩm tách nền từ ảnh Options+ do người dùng cung cấp, với nhãn bấm theo vị trí thực tế. Ảnh Lift và MX được nhúng riêng trong app; đổi mẫu sẽ đổi đúng ảnh và nhóm nút. Hình có con lăn ngang nhưng chưa có cấu hình cuộn ngang, chỉnh rung hoặc Actions Ring trong bản này. Chi tiết nguồn ảnh và xử lý nằm trong `assets/README.md`.
+
+## Bản 0.17.1 — thông báo lỗi
+
+Thông báo gán nút, DPI và lưu file trình bày bằng tiếng Việt: chuyện gì xảy ra, trạng thái cấu hình đã lưu hay chưa xác nhận và bước xử lý tiếp theo. **Chi tiết kỹ thuật** giữ nguyên lỗi gốc để chẩn đoán. Thông báo dừng thành công của phiên cũ không ghi đè trạng thái đang áp dụng hoặc chuyển profile.
+
+- Nút còn trạng thái gán khác: có thể từ phiên cũ chưa khôi phục hoặc ứng dụng khác; không khẳng định bên nào nếu chưa có bằng chứng. Dừng ứng dụng quản lý khác nếu có, tắt/bật chuột rồi quét và áp dụng lại.
+- Khôi phục nút thất bại: báo rõ có thể còn nút bị chuyển sang phần mềm, hướng dẫn tắt/bật chuột.
+- Lỗi đọc lại DPI: không báo đã áp dụng thành công; yêu cầu quét đọc DPI thực tế.
+- Thiếu quyền thiết bị và thiếu quyền uinput có hướng dẫn riêng. Lỗi ghi file không bị nhầm thành quyền chuột.
+- Lỗi liên lạc dịch vụ không khẳng định phím tắt đã dừng, vì dịch vụ có thể còn chạy độc lập.
+
+Đây là thay đổi thông báo và trạng thái giao diện, không tự xóa trạng thái gán trên phần cứng hay tự cấp quyền hệ thống.
+
+## Bản 0.17 — cấu hình trực tiếp trên chuột
+
+Trang Gán nút hiển thị nhãn hành động quanh ảnh/sơ đồ, có đường nối đến vị trí nút. Bỏ bảng tên vị trí và số thứ tự trên trang chính. Nhãn phản ánh cấu hình đang chỉnh: Quay lại, Tiến tới, Nhấn con lăn hoặc chính phím tắt đã gán.
+
+Bấm nhãn hoặc điểm trên chuột để mở cửa sổ chọn hành động của duy nhất nút đó, nhập phím tắt nếu cần rồi **Lưu và áp dụng**. Các trang DPI, Cử chỉ và Cài đặt vẫn riêng biệt. Đóng cửa sổ chỉnh nút chưa lưu vẫn giữ thay đổi trong biểu mẫu; nút Lưu và áp dụng ở màn hình chính dùng được như trước. Đổi mẫu chuột sẽ đóng trình chỉnh sửa.
+
+## Bản 0.16.1 — ảnh Lift
+
+Thay sơ đồ Lift bằng ảnh sản phẩm tách nền, nâng độ phân giải từ ảnh Options+ do người dùng cung cấp. Ảnh được nhúng trong binary qua Qt Resources; không cần giữ thư mục Downloads. Bốn điểm bấm được căn theo ảnh để mở đúng nút. Nguồn và cách xử lý ảnh ghi trong `assets/README.md`.
+
+MX Master 4 vẫn dùng sơ đồ riêng; chưa có ảnh MX từ người dùng. Khi chia sẻ mã nguồn cần giữ cả thư mục `assets/` để build được.
+
+## Bản 0.16 — giao diện mới
+
+- Thanh điều hướng riêng: **Gán nút**, **Con trỏ & DPI**, **Cử chỉ**, **Cài đặt**. Màn hình chính không còn danh sách tùy chọn nâng cao kéo dài.
+- Sơ đồ Lift/MX có các điểm đánh số. Bấm số để mở lựa chọn hành động của nút tương ứng; cũng dùng được bàn phím. Sơ đồ minh họa, không phải ảnh sản phẩm hoặc cảm biến nút được nhấn.
+- Hành động hiển thị tiếng Việt (Quay lại, Tiến tới, Phím tắt bàn phím, Giữ chức năng gốc…). Mã cấu hình cũ được giữ tương thích.
+- Trang DPI có giá trị lớn và thanh độ nhạy; trang Cài đặt chứa GNOME, khởi động, khay và kiểm tra nút. Nút Dừng xuất hiện khi đang xử lý hoặc đang ở chế độ kiểm tra.
+- Màu sáng/tối được làm lại với nền dịu, khung nội dung riêng và điểm nhấn tím. Sáng vẫn là mặc định.
+
+Đóng giao diện cũ rồi mở lại binary `build/lift-control` để dùng bản mới. Giao tiếp chuột và dịch vụ nền giữ nguyên so với 0.15.
+
+## Bản 0.15 — Lift và MX Master 4
+
+Chọn **Logitech Lift** hoặc **MX Master 4** ở cột thiết bị. Dừng gán nút trước khi chuyển mẫu; mỗi lần dịch vụ quản lý một chuột. Nếu có nhiều chuột cùng mẫu phản hồi, app yêu cầu chỉ kết nối một chuột mẫu đó để tránh chọn nhầm.
+
+MX Master 4 hỗ trợ trong bản này:
+
+- Nhận diện qua HID++, đọc pin, DPI và các nút được thiết bị công bố.
+- Thanh DPI bám capability thực tế: chiếc MX đã đọc được 200–8000, bước 50. Lift vẫn dùng dải thiết bị công bố (chiếc Lift trước đó 400–4000, bước 100).
+- Gán nút giữa, hai nút hông, nút gesture ngón cái, SmartShift và Haptic: phím tắt (gồm Win riêng), media hoặc Disabled. Native giữ chức năng gốc. Nút không công bố khả năng gán sẽ bị vô hiệu hóa.
+- Gesture 4 hướng với nút có rawXY, dịch vụ nền và profile ứng dụng GNOME.
+- Các nút SmartShift/Haptic ở đây chỉ được gán lại như nút nhấn; chưa có chỉnh lực rung, ngưỡng SmartShift, cuộn ngang hoặc Actions Ring.
+
+Tên CID 0xc3 (gesture), 0xc4 (SmartShift), 0x1a0 (Haptic) được đối chiếu bảng CONTROL của [Solaar](https://github.com/pwr-Solaar/Solaar/blob/master/lib/logitech_receiver/special_keys.py). Dùng **Kiểm tra chuột** để xác nhận vị trí nút trên chuột thật: bật kiểm tra, nhấn từng nút và xem dòng BUTTONS; dừng kiểm tra trước khi gán.
+
+Cấu hình riêng trong thư mục XDG `LiftControl/LiftControl/`:
+
+| Mẫu | Cấu hình | Profile ứng dụng |
+|---|---|---|
+| Lift | `lift.json` | `app-profiles.json` |
+| MX Master 4 | `mx-master-4.json` | `mx-master-4-app-profiles.json` |
+
+JSON mới là version 5; vẫn đọc cấu hình Lift version 1–4. Không chép cấu hình Lift sang MX. Nếu nâng cấp khi dịch vụ 0.14 còn chạy, hãy Dừng gán nút trước; lần bật tiếp theo cập nhật dịch vụ cũ đang rảnh. Đóng rồi mở lại GUI mới để thấy bản 0.15. Quyền đầu thu 046d:c548 hiện có dùng được trên chiếc MX đã kiểm tra; Bluetooth MX chưa kiểm chứng.
 
 ## Bản 0.14 — dịch vụ nền độc lập
 

@@ -17,7 +17,7 @@ static QVector<int> codes(const QString &action){
     if(action=="Play / Pause")return {KEY_PLAYPAUSE};
     if(action=="Volume up")return {KEY_VOLUMEUP};
     if(action=="Volume down")return {KEY_VOLUMEDOWN};
-    if(action=="Disabled" || action=="Native DPI")return {};
+    if(action=="Disabled" || action=="Native DPI" || action=="Actions Ring")return {};
     throw std::runtime_error("Unsupported button action");
 }
 Mapping mappings(const Profile &profile,bool includeNative){
@@ -29,13 +29,17 @@ Mapping mappings(const Profile &profile,bool includeNative){
     }
     // Leave the DPI switch in its original hardware mode unless explicitly remapped.
     if(profile.top!="Native DPI" || (profile.gestures && profile.gestureButton==0xfd))result.insert(0xfd,codes(profile.top));
+    for(int cid:{0xc3,0xc4,0x1a0}){
+        const auto action=profile.extraButtons.value(cid,"Native");
+        if(action!="Native" || (profile.gestures && profile.gestureButton==cid))result.insert(cid,action=="Native"?QVector<int>{}:codes(action));
+    }
     return result;
 }
 void validatePlan(const Hidpp::Device &device,const Mapping &mapping,int gestureButton){
-    if(!device.isLift() || device.controlsFeature<=0)throw std::runtime_error("Lift button feature unavailable");
+    if(!device.isSupported() || device.controlsFeature<=0)throw std::runtime_error("Lift button feature unavailable");
     if(mapping.isEmpty())throw std::runtime_error("All buttons already use their native actions");
     for(auto it=mapping.cbegin();it!=mapping.cend();++it){
-        if(it.key()!=0xfd && it.key()!=0x52 && it.key()!=0x53 && it.key()!=0x56)throw std::runtime_error("Unsupported physical button");
+        if(it.key()!=0xfd && it.key()!=0x52 && it.key()!=0x53 && it.key()!=0x56 && it.key()!=0xc3 && it.key()!=0xc4 && it.key()!=0x1a0)throw std::runtime_error("Unsupported physical button");
         bool found=false;
         for(const auto &control:device.controls)if(control.cid==it.key()){
             if(control.cid==gestureButton && !(control.flags&0x100))throw std::runtime_error("Button does not support raw movement gestures");

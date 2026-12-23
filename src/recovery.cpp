@@ -3,7 +3,7 @@ namespace Recovery {
 int findUnique(const Hidpp::ProbeResult &probe,const QString &unitId){
     if(unitId.isEmpty())return -1;
     int found=-1;
-    for(int i=0;i<probe.devices.size();++i)if(probe.devices[i].isLift() && probe.devices[i].unitId==unitId){if(found>=0)return -2;found=i;}
+    for(int i=0;i<probe.devices.size();++i)if(probe.devices[i].isSupported() && probe.devices[i].unitId==unitId){if(found>=0)return -2;found=i;}
     return found;
 }
 QString supervise(Hidpp::Device initial,const Profile &profile,const std::atomic_bool &stop,const Hooks &hooks){

@@ -1,6 +1,8 @@
 #pragma once
 #include <QMainWindow>
+#include <QPointer>
 #include "profile.h"
+#include "user_notice.h"
 #include "hidpp.h"
 #include "app_profiles.h"
 #include "device_monitor.h"
@@ -18,6 +20,9 @@ class QPlainTextEdit;
 class FocusMonitor;
 class QTimer;
 class ThemeSwitch;
+class MouseArt;
+class QStackedWidget;
+class QDialog;
 class Window : public QMainWindow {
     friend class WindowTestAccess;
 public:
@@ -26,6 +31,30 @@ public:
     void showFromTray();
     void startBackground();
 private:
+    bool lastSessionSuccess=true, sessionConfigSaved=false;
+    UserNotice::Failure lastFailure;
+    void showFailure(const QString &raw,UserNotice::Operation operation,bool saved,bool unsavedChange=false);
+    QStackedWidget *pages;
+    QDialog *actionEditor;
+    QLabel *editorHeading;
+    QMap<int,QWidget *> actionPanels;
+    void editButton(int cid);
+    void refreshCallouts();
+    QString currentModel="lift";
+    QComboBox *deviceChoice;
+    QMap<int,QComboBox *> extraActions;
+    QMap<int,QLineEdit *> extraShortcuts;
+    QWidget *extraPanel, *topPanel;
+    QWidget *ringPanel;
+    QPointer<QWidget> ringPreview;
+    QVector<QComboBox *> ringChoices;
+    QVector<QLineEdit *> ringShortcuts;
+    QLabel *deviceTitle;
+    MouseArt *mouseArt;
+    void loadModel(const QString &model);
+    QString profilePath()const;
+    QString catalogPath()const;
+    void configureDeviceUi();
     Profile profile;
     AppProfiles appProfiles;
     QComboBox *profileScope;
@@ -51,8 +80,8 @@ private:
     Profile liveApplyProfile;
     QString liveApplyScope, liveApplyUnitId;
     QSlider *dpi;
-    QComboBox *back, *forward, *middle, *top;
-    QLineEdit *backShortcut, *forwardShortcut, *middleShortcut, *topShortcut;
+    QComboBox *back=nullptr, *forward=nullptr, *middle=nullptr, *top=nullptr;
+    QLineEdit *backShortcut=nullptr, *forwardShortcut=nullptr, *middleShortcut=nullptr, *topShortcut=nullptr;
     QCheckBox *gestureEnabled, *diagnosticMode;
     QPlainTextEdit *diagnosticLog;
     QWidget *gesturePanel;

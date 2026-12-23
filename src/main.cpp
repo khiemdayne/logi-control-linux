@@ -1,5 +1,8 @@
 #include "window.h"
 #include "background_service.h"
+#include "ring_widget.h"
+#include "ring_actions.h"
+#include <QMessageBox>
 #include "hidpp.h"
 #include "button_actions.h"
 #include "input_verification.h"
@@ -17,6 +20,14 @@
 #include <csignal>
 namespace { volatile std::sig_atomic_t terminationRequested=0; void requestTermination(int){terminationRequested=1;} }
 int main(int argc, char **argv) {
+    if(argc>1 && QByteArray(argv[1])=="--actions-ring"){
+        QApplication app(argc,argv);app.setQuitOnLastWindowClosed(false);QCoreApplication::setOrganizationName("LiftControl");QCoreApplication::setApplicationName("LiftControl");app.setDesktopFileName("lift-control");app.setStyle("Fusion");
+        const auto args=app.arguments();const bool preview=args.contains("--preview");QString token;QStringList actions=Ring::defaults();
+        const int tokenIndex=args.indexOf("--token"),itemsIndex=args.indexOf("--items");if(tokenIndex>=0 && tokenIndex+1<args.size())token=args[tokenIndex+1];
+        if(itemsIndex>=0 && itemsIndex+1<args.size()){const auto doc=QJsonDocument::fromJson(args[itemsIndex+1].toUtf8());if(!doc.isArray())return 2;actions.clear();for(auto item:doc.array()){if(!item.isString())return 2;actions.append(item.toString());}}
+        QString error;if(!Ring::valid(actions,error) || (!preview && token.isEmpty()))return 2;
+        RingWidget ring(actions);ring.selected=[&](int index){if(preview || index<0){app.quit();return;}QTimer::singleShot(180,&app,[&,index]{const auto reply=Background::request({{"command","ring-select"},{"token",token},{"index",index}});if(!reply["ok"].toBool())QMessageBox::warning(nullptr,"Chưa chạy được hành động",reply["error"].toString());app.quit();});};ring.open();QTimer::singleShot(20000,&app,&QApplication::quit);return app.exec();
+    }
     if(argc>1 && QByteArray(argv[1])=="--daemon"){
         QCoreApplication app(argc,argv);QCoreApplication::setOrganizationName("LiftControl");QCoreApplication::setApplicationName("LiftControl");
         return Background::run(app.arguments().contains("--restore"),app.arguments().contains("--no-hardware"));
@@ -37,7 +48,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && QByteArray(argv[1]) == "--probe") {
         QCoreApplication app(argc, argv);
         const auto result = Hidpp::probe(); QJsonArray devices, diagnostics;
-        for (const auto &d : result.devices) { QJsonArray values; for(int value:d.supportedDpi) values.append(value); QJsonArray controls; for(const auto &c:d.controls) controls.append(QJsonObject{{"cid",c.cid},{"task",c.task},{"flags",c.flags},{"group",c.group},{"groupMask",c.groupMask},{"reporting",c.reporting},{"mappedTo",c.mappedTo}}); devices.append(QJsonObject{{"path",d.path},{"unitId",d.unitId},{"slot",d.slot},{"name",d.name},{"protocol",d.protocol},{"batteryPercent",d.batteryPercent},{"batteryLevel",d.batteryLevel},{"dpi",d.dpi},{"supportedDpi",values},{"controlsFeature",d.controlsFeature},{"controls",controls},{"isLift",d.isLift()}}); }
+        for (const auto &d : result.devices) { QJsonArray values; for(int value:d.supportedDpi) values.append(value); QJsonArray controls; for(const auto &c:d.controls) controls.append(QJsonObject{{"cid",c.cid},{"task",c.task},{"flags",c.flags},{"group",c.group},{"groupMask",c.groupMask},{"reporting",c.reporting},{"mappedTo",c.mappedTo}}); devices.append(QJsonObject{{"path",d.path},{"unitId",d.unitId},{"slot",d.slot},{"name",d.name},{"protocol",d.protocol},{"batteryPercent",d.batteryPercent},{"batteryLevel",d.batteryLevel},{"dpi",d.dpi},{"supportedDpi",values},{"controlsFeature",d.controlsFeature},{"controls",controls},{"model",d.model()},{"supported",d.isSupported()},{"isLift",d.isLift()}}); }
         for (const auto &d : result.diagnostics) diagnostics.append(d);
         std::cout << QJsonDocument(QJsonObject{{"devices",devices},{"diagnostics",diagnostics}}).toJson().constData();
         return result.devices.isEmpty() ? 2 : 0;
@@ -46,10 +57,10 @@ int main(int argc, char **argv) {
         QCoreApplication app(argc,argv);
         std::signal(SIGINT,requestTermination);std::signal(SIGTERM,requestTermination);
         const auto probe=Hidpp::probe();QVector<Hidpp::Device> lifts;
-        for(const auto &d:probe.devices)if(d.isLift())lifts.append(d);
+        for(const auto &d:probe.devices)if(d.isSupported())lifts.append(d);
         if(lifts.size()!=1){
             QJsonArray diagnostics;for(const auto &line:probe.diagnostics)diagnostics.append(line);
-            std::cout<<QJsonDocument(QJsonObject{{"success",false},{"error","Expected one responding Lift; stop remapping and move the mouse, then retry"},{"diagnostics",diagnostics}}).toJson().constData();return 2;
+            std::cout<<QJsonDocument(QJsonObject{{"success",false},{"error","Expected one responding supported mouse; stop remapping and move the mouse, then retry"},{"diagnostics",diagnostics}}).toJson().constData();return 2;
         }
         if(terminationRequested)return 1;
         const auto report=Hidpp::verifyDevice(lifts.first());
@@ -58,10 +69,10 @@ int main(int argc, char **argv) {
     if (argc > 1 && QByteArray(argv[1]) == "--set-dpi") {
         QCoreApplication app(argc, argv);
         bool ok=false;const int value=argc==3?QString::fromLocal8Bit(argv[2]).toInt(&ok):0;
-        if(!ok || value<400 || value>4000){std::cerr<<"Usage: lift-control --set-dpi <400..4000>\n";return 1;}
+        if(!ok || value<200 || value>8000){std::cerr<<"Usage: lift-control --set-dpi <200..8000>\n";return 1;}
         const auto probe=Hidpp::probe();QVector<Hidpp::Device> lifts;
-        for(const auto &d:probe.devices)if(d.isLift())lifts.append(d);
-        if(lifts.size()!=1){std::cerr<<"Expected exactly one responding Lift; found "<<lifts.size()<<"\n";for(const auto &message:probe.diagnostics)std::cerr<<message.toStdString()<<"\n";for(const auto &d:probe.devices)std::cerr<<"Device: "<<d.name.toStdString()<<"\n";return 2;}
+        for(const auto &d:probe.devices)if(d.isSupported())lifts.append(d);
+        if(lifts.size()!=1){std::cerr<<"Expected exactly one responding supported mouse; found "<<lifts.size()<<"\n";for(const auto &message:probe.diagnostics)std::cerr<<message.toStdString()<<"\n";for(const auto &d:probe.devices)std::cerr<<"Device: "<<d.name.toStdString()<<"\n";return 2;}
         const auto result=Hidpp::applyDpi(lifts.first(),value);
         std::cout<<QJsonDocument(QJsonObject{{"success",result.success},{"dpi",result.dpi},{"error",result.error}}).toJson().constData();
         return result.success?0:3;

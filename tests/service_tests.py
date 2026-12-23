@@ -31,7 +31,8 @@ with tempfile.TemporaryDirectory() as temp:
     try:
         daemon=spawn('--daemon','--no-hardware')
         wait_for(lambda: os.path.exists(path))
-        assert rpc('status')['ok']
+        assert rpc('status')['ok'] and rpc('status')['api'] >= 3
+        assert not rpc('ring-select', token='stale-token', index=0)['ok'], 'stale ring token accepted'
         assert not (os.stat(path).st_mode & 0o077), 'socket accessible to other users'
         duplicate=spawn('--daemon','--no-hardware'); assert duplicate.wait(3)==0
         assert not rpc('unknown')['ok']
@@ -57,7 +58,7 @@ with tempfile.TemporaryDirectory() as temp:
                             if not part: break
                             data+=part
                         cmd=json.loads(data)['command']; counts[cmd]=counts.get(cmd,0)+1
-                        client.sendall(json.dumps({'ok':True,'running':True,'ready':True,'success':True,'device':device,'automatic':False,'recovery':0}).encode()+b'\n')
+                        client.sendall(json.dumps({'api':1,'ok':True,'running':True,'ready':True,'success':True,'device':device,'automatic':False,'recovery':0}).encode()+b'\n')
                     except (OSError,ValueError): pass
         thread=threading.Thread(target=serve); thread.start()
         for _ in range(2):

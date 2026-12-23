@@ -1,6 +1,7 @@
 #include "hidpp.h"
 #include "button_actions.h"
 #include "gestures.h"
+#include "ring_actions.h"
 #include "shortcut.h"
 #include "uinput_sink.h"
 #include <QThread>
@@ -37,6 +38,13 @@ static void ioFailure(const char *message){
 static quint8 byte(const QByteArray &a, int i) { return quint8(a.at(i)); }
 static void require(bool ok, const char *message) { if (!ok) throw std::runtime_error(message); }
 bool Device::isLift() const { return name.contains(QRegularExpression("\\blift\\b", QRegularExpression::CaseInsensitiveOption)); }
+bool Device::isMxMaster4() const {return name.compare("MX Master 4",Qt::CaseInsensitive)==0;}
+bool Device::isSupported() const {return isLift() || isMxMaster4();}
+QString Device::model() const {return isMxMaster4()?"mx-master-4":isLift()?"lift":QString();}
+// Control names cross-checked against Solaar special_keys.py CONTROL (not TASK).
+QString controlName(int cid){
+    switch(cid){case 0x52:return "Nhấn con lăn";case 0x53:return "Nút Quay lại";case 0x56:return "Nút Tiến tới";case 0xfd:return "Nút DPI gần con lăn";case 0xc3:return "Nút gesture ngón cái";case 0xc4:return "Nút SmartShift";case 0x1a0:return "Nút Haptic";default:return QString("Nút 0x%1").arg(cid,0,16);}
+}
 QByteArray makeReport(quint8 slot, quint8 feature, quint8 function, const QByteArray &parameters, quint8 softwareId) {
     require(parameters.size() <= 16 && function <= 15 && softwareId >= 1 && softwareId <= 15, "Invalid request");
     QByteArray result(20, '\0'); result[0]=0x11; result[1]=char(slot); result[2]=char(feature); result[3]=char((function<<4)|softwareId);
@@ -73,7 +81,7 @@ QVector<int> parseDpiList(const QByteArray &payload) {
 int writeDpi(const Exchange &exchange, quint8 slot, int value,const QString &expectedUnit) {
     // Re-identify the device and resolve features for this connection.
     const auto device=inspect(exchange,slot);
-    require(device.isLift(),"Target is not a Logitech Lift");
+    require(device.isSupported(),"Unsupported Logitech mouse");
     require(expectedUnit.isEmpty() || device.unitId==expectedUnit,"Device identity changed; scan again");
     require(device.dpiFeature>0 && device.supportedDpi.contains(value),"DPI is not supported by this device");
     QByteArray payload;payload.append(char(0));payload.append(char(value>>8));payload.append(char(value));
@@ -237,7 +245,7 @@ ApplyResult applyDpi(const Device &device,int value) {
     try {
         QLockFile lock(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)+"/lift-control-buttons.lock");lock.setStaleLockTime(0);
         require(lock.tryLock(),"Another Lift Control operation is running");
-        require(device.isLift() && device.slot>0,"No Lift selected");
+        require(device.isSupported() && device.slot>0,"No supported mouse selected");
         require(QRegularExpression("^/dev/hidraw[0-9]+$").match(device.path).hasMatch(),"Invalid HID path");
         RawTransport transport(device.path);
         require(transport.hasLongReport(),"HID++ interface changed; scan again");
@@ -278,7 +286,7 @@ bool checkButtonSession(const Exchange &exchange,int slot,int feature,const QMap
     }
     return true;
 }
-SessionResult runButtons(const Device &device,const Profile &profile,const std::atomic_bool &stop,const std::function<void()> &ready,const std::function<void(const QString &)> &diagnostic,bool includeNative){
+SessionResult runButtons(const Device &device,const Profile &profile,const std::atomic_bool &stop,const std::function<void()> &ready,const std::function<void(const QString &)> &diagnostic,bool includeNative,const std::function<void()> &ringRequest,const std::function<QVector<QVector<int>>()> &pendingActions){
     QElapsedTimer activeTime;
     SessionResult result;QString &error=result.error;QVector<int> changed;int feature=0;
     std::unique_ptr<RawTransport> transport;
@@ -301,8 +309,9 @@ SessionResult runButtons(const Device &device,const Profile &profile,const std::
         const auto current=inspect(exchange,device.slot);
         result.device=current;
         require(device.unitId.isEmpty() || device.unitId==current.unitId,"Device identity changed; scan again");
-        require(current.isLift() && current.controlsFeature>0,"Lift button feature unavailable");feature=current.controlsFeature;
-        if(diagnostic)for(const auto &control:current.controls)if(control.cid==0xfd && (control.flags&0x30)==0x30)mapping.insert(0xfd,{});
+        require(current.isSupported() && current.controlsFeature>0,"Mouse button feature unavailable");feature=current.controlsFeature;
+        if(diagnostic)for(const auto &control:current.controls)if((control.cid==0xfd || control.cid==0xc3 || control.cid==0xc4 || control.cid==0x1a0) && (control.flags&0x30)==0x30)mapping.insert(control.cid,{});
+        require(profile.model==current.model(),"Profile belongs to a different mouse model");
         Buttons::validatePlan(current,mapping,profile.gestures?profile.gestureButton:0);
         if(stop)return {};
         // Open and create virtual input before suppressing any native buttons.
@@ -312,6 +321,8 @@ SessionResult runButtons(const Device &device,const Profile &profile,const std::
             else sink->send(key,down);
         });
         if(profile.gestures)gesture=std::make_unique<Gestures::Recognizer>(profile,mapping.value(profile.gestureButton));
+        Ring::Trigger ringTrigger;
+        const bool ringEnabled=profile.extraButtons.value(0x1a0)=="Actions Ring";
         QSet<int> lastPressed;
         QElapsedTimer motionLog;motionLog.start();qint64 motionX=0,motionY=0;
         const auto handleReport=[&](const QByteArray &report){
@@ -319,9 +330,10 @@ SessionResult runButtons(const Device &device,const Profile &profile,const std::
             QSet<int> pressed;
             if(Buttons::decode(report,device.slot,feature,pressed)){
                 if(diagnostic && pressed!=lastPressed){
-                    QList<int> ordered=pressed.values();std::sort(ordered.begin(),ordered.end());QStringList ids;for(int cid:ordered)ids.append(cid==0x53?"Nút hông sau":cid==0x56?"Nút hông trước":cid==0x52?"Nhấn con lăn":cid==0xfd?"Nút DPI gần con lăn":QString("0x%1").arg(cid,2,16,QChar('0')));
+                    QList<int> ordered=pressed.values();std::sort(ordered.begin(),ordered.end());QStringList ids;for(int cid:ordered)ids.append(controlName(cid));
                     diagnostic("BUTTONS · "+(ids.isEmpty()?QString("released"):ids.join(", ")));lastPressed=pressed;
                 }
+                if(ringEnabled){const bool open=ringTrigger.update(pressed.contains(0x1a0));pressed.remove(0x1a0);if(open && !diagnostic && ringRequest)ringRequest();}
                 Gestures::Action action;
                 if(gesture){action=gesture->button(pressed.contains(profile.gestureButton));pressed.remove(profile.gestureButton);}
                 router->update(pressed);if(action.triggered)router->pulse(action.keys);
@@ -341,6 +353,7 @@ SessionResult runButtons(const Device &device,const Profile &profile,const std::
         QElapsedTimer heartbeat;heartbeat.start();
         while(!stop){
             handleReport(transport->nextReport(100));
+            if(!stop && !diagnostic && pendingActions)for(const auto &keys:pendingActions())if(!stop)router->pulse(keys);
             if(heartbeat.elapsed()>=2000 && !stop){
                 if(!checkButtonSession(exchange,device.slot,feature,mapping,profile.gestures?profile.gestureButton:0,stop))break;
                 heartbeat.restart();
@@ -389,7 +402,7 @@ QJsonObject verifyDevice(const Device &device){
         RawTransport transport(device.path);require(transport.hasLongReport(),"HID++ interface unavailable");
         Exchange exchange=[&](quint8 slot,quint8 f,quint8 fn,const QByteArray &p){return transport.exchange(slot,f,fn,p);};
         const auto current=inspect(exchange,device.slot);
-        require(current.isLift() && !current.unitId.isEmpty() && current.unitId==device.unitId,"Cannot verify device identity");
+        require(current.isSupported() && !current.unitId.isEmpty() && current.unitId==device.unitId,"Cannot verify device identity");
         require(current.controlsFeature>0,"Button feature unavailable");
         const int cid=0x53;Buttons::validatePlan(current,Buttons::Mapping{{cid,{BTN_SIDE}}},cid);
         auto report=verifyControlProtocol(exchange,device.slot,current.controlsFeature,cid);
